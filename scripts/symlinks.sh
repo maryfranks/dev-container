@@ -63,29 +63,10 @@ resolve_file() {
     return 1
 }
 
-safe_link_file() {
-    local resolved_src dst backup_path
-    resolved_src="$(readlink -f "$1")"
-    dst="$2"
-    mkdir -p "$(dirname "$dst")"
-
-    if [[ -L "$dst" && -e "$dst" && "$(readlink -f "$dst")" == "$resolved_src" ]]; then
-        echo "[ok]     $dst -> $resolved_src"
-        return 0
-    fi
-    if [[ -e "$dst" || -L "$dst" ]]; then
-        backup_path="$(make_backup_path "$dst")"
-        mv "$dst" "$backup_path"
-        echo "[backup] $dst -> $backup_path"
-    fi
-    ln -s "$resolved_src" "$dst"
-    echo "[link]   $dst -> $resolved_src"
-}
-
 link_profile_file() {
     local src
     src="$(resolve_file "$1")"
-    safe_link_file "$src" "$2"
+    safe_link "$src" "$2"
 }
 
 link_profile_file "zshrc" "$HOME/.zshrc"

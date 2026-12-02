@@ -25,6 +25,25 @@ make_backup_path() {
     printf '%s\n' "$candidate"
 }
 
+safe_link() {
+    local resolved_src dst backup_path
+    resolved_src="$(readlink -f "$1")"
+    dst="$2"
+    mkdir -p "$(dirname "$dst")"
+
+    if [[ -L "$dst" && -e "$dst" && "$(readlink -f "$dst")" == "$resolved_src" ]]; then
+        echo "[ok]     $dst -> $resolved_src"
+        return 0
+    fi
+    if [[ -e "$dst" || -L "$dst" ]]; then
+        backup_path="$(make_backup_path "$dst")"
+        mv "$dst" "$backup_path"
+        echo "[backup] $dst -> $backup_path"
+    fi
+    ln -s "$resolved_src" "$dst"
+    echo "[link]   $dst -> $resolved_src"
+}
+
 github_https_url() {
     case "$1" in
         git@github.com:*) printf 'https://github.com/%s\n' "${1#git@github.com:}" ;;
