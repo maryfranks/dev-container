@@ -98,6 +98,8 @@
         msg: "devcontainer CLI was not found on {{ inventory_hostname }}. Install Docker and @devcontainers/cli first."
       when: devcontainer_cli_check.rc != 0
 
+    # Target hosts (e.g. prized boxes) authenticate to GitHub via HTTPS/gh rather than SSH,
+    # so clone over HTTPS first and restore the SSH origin remote afterward.
     - name: Clone or update repository on target host
       vars:
         repo_clone_url: "{{ repo_url | regex_replace('^git@github\\.com:', 'https://github.com/') | regex_replace('^ssh://git@github\\.com/', 'https://github.com/') }}"
