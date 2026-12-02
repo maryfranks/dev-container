@@ -3,7 +3,7 @@
 # =====================================================================
 
 # Load generated runtime configuration (profile, enabled modules, [env])
-if [[ -r "$HOME/.config/devcontainer/runtime.zsh" ]]; then
+if [[ -z "${DEVCONTAINER_PROFILE:-}" && -r "$HOME/.config/devcontainer/runtime.zsh" ]]; then
     source "$HOME/.config/devcontainer/runtime.zsh"
 fi
 
