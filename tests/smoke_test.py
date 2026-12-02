@@ -138,6 +138,47 @@ def test_gitignore_whitelists(tmp_path: Path) -> None:
         assert expected in staged, f"Missing expected tracked file: {expected}"
     print("PASS Test 7: git init + .gitignore / agent-configs/.gitignore whitelist tracks core & starter files")
 
+def test_sync_git_repo_https_fallback(repo: Path, tmp_path: Path) -> None:
+    """Verify HTTPS URLs stay HTTPS and failed GitHub SSH clones fall back to HTTPS then restore SSH."""
+    bin_dir = tmp_path / "mock_bin"
+    log_file = tmp_path / "git_calls.log"
+    real_git = shutil.which("git")
+    assert real_git is not None
+    mock_git = write_file(
+        bin_dir / "git",
+        f'#!/usr/bin/env bash\n'
+        f'echo "$*" >> "{log_file}"\n'
+        f'if [[ "$1" == "clone" && "$2" == git@github.com:* ]]; then\n'
+        f'    exit 128\n'
+        f'fi\n'
+        f'if [[ "$1" == "clone" && "$2" == https://github.com/* ]]; then\n'
+        f'    mkdir -p "$3/.git"\n'
+        f'    exit 0\n'
+        f'fi\n'
+        f'if [[ "$1" == "-C" && "$3" == "remote" && "$4" == "set-url" ]]; then\n'
+        f'    exit 0\n'
+        f'fi\n'
+        f'exec "{real_git}" "$@"\n',
+    )
+    mock_git.chmod(0o755)
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+    ssh_dest, https_dest = tmp_path / "ssh_repo", tmp_path / "https_repo"
+    run(
+        ["bash", "-c", f'source "{repo / "scripts/lib.sh"}" && sync_git_repo "git@github.com:example/agents.git" "{ssh_dest}"'],
+        env=env,
+    )
+    run(
+        ["bash", "-c", f'source "{repo / "scripts/lib.sh"}" && sync_git_repo "https://github.com/example/dotfiles.git" "{https_dest}"'],
+        env=env,
+    )
+    calls = log_file.read_text().splitlines()
+    assert f"clone git@github.com:example/agents.git {ssh_dest}" in calls, calls
+    assert f"clone https://github.com/example/agents.git {ssh_dest}" in calls, calls
+    assert f"-C {ssh_dest} remote set-url origin git@github.com:example/agents.git" in calls, calls
+    assert f"clone https://github.com/example/dotfiles.git {https_dest}" in calls, calls
+    assert not any(f"-C {https_dest} remote set-url" in c for c in calls), calls
+    print("PASS Test 8: sync_git_repo keeps HTTPS remotes and falls back to HTTPS + restores SSH on SSH clone failure")
+
 def main() -> None:
     """Execute all isolated smoke tests in a temporary directory."""
     with tempfile.TemporaryDirectory(prefix="devcontainer-smoke-") as tmp:
@@ -146,7 +187,8 @@ def main() -> None:
         test_default_bootstrap_and_zsh(repo, tmp_path)
         test_byo_external_sources(repo, tmp_path)
         test_gitignore_whitelists(tmp_path)
-    print("ALL 7 SMOKE TESTS PASSED!")
+        test_sync_git_repo_https_fallback(repo, tmp_path)
+    print("ALL 8 SMOKE TESTS PASSED!")
 
 if __name__ == "__main__":
     main()

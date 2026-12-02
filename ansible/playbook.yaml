@@ -99,11 +99,66 @@
       when: devcontainer_cli_check.rc != 0
 
     - name: Clone or update repository on target host
+      vars:
+        repo_clone_url: "{{ repo_url | regex_replace('^git@github\\.com:', 'https://github.com/') | regex_replace('^ssh://git@github\\.com/', 'https://github.com/') }}"
       ansible.builtin.git:
-        repo: "{{ repo_url }}"
+        repo: "{{ repo_clone_url }}"
         dest: "{{ workspaces_dir }}/{{ repo_name }}"
         version: "{{ repo_branch }}"
         update: true
+
+    - name: Restore SSH remote origin for workspace repository
+      community.general.git_config:
+        name: remote.origin.url
+        scope: local
+        repo: "{{ workspaces_dir }}/{{ repo_name }}"
+        value: "{{ repo_url }}"
+      when: repo_url is match('^(git@|ssh://)')
+
+    - name: Read external repo settings from local config.toml
+      ansible.builtin.command:
+        cmd: python3 -B "{{ playbook_dir }}/../scripts/read-config.py" --config "{{ local_config_path }}" --get "{{ item }}"
+      loop:
+        - sources.dotfiles_repo
+        - sources.dotfiles_dir
+        - agents.repo
+        - agents.dir
+      register: external_repo_cfg
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Clone or update external repositories on target host
+      vars:
+        cfg_map: "{{ dict(external_repo_cfg.results | map(attribute='item') | zip(external_repo_cfg.results | map(attribute='stdout') | map('trim'))) }}"
+        external_repos:
+          - repo: "{{ cfg_map['sources.dotfiles_repo'] | default('') }}"
+            dest: "{{ cfg_map['sources.dotfiles_dir'] if (cfg_map['sources.dotfiles_dir'] | default('') is match('^' ~ workspaces_dir ~ '/')) else workspaces_dir ~ '/dotfiles' }}"
+          - repo: "{{ cfg_map['agents.repo'] | default('') }}"
+            dest: "{{ cfg_map['agents.dir'] if (cfg_map['agents.dir'] | default('') is match('^' ~ workspaces_dir ~ '/')) else workspaces_dir ~ '/agents' }}"
+      ansible.builtin.git:
+        repo: "{{ item.repo | regex_replace('^git@github\\.com:', 'https://github.com/') | regex_replace('^ssh://git@github\\.com/', 'https://github.com/') }}"
+        dest: "{{ item.dest }}"
+        update: true
+      loop: "{{ external_repos }}"
+      when: item.repo | length > 0
+
+    - name: Restore SSH remote origin for external repositories
+      vars:
+        cfg_map: "{{ dict(external_repo_cfg.results | map(attribute='item') | zip(external_repo_cfg.results | map(attribute='stdout') | map('trim'))) }}"
+        external_repos:
+          - repo: "{{ cfg_map['sources.dotfiles_repo'] | default('') }}"
+            dest: "{{ cfg_map['sources.dotfiles_dir'] if (cfg_map['sources.dotfiles_dir'] | default('') is match('^' ~ workspaces_dir ~ '/')) else workspaces_dir ~ '/dotfiles' }}"
+          - repo: "{{ cfg_map['agents.repo'] | default('') }}"
+            dest: "{{ cfg_map['agents.dir'] if (cfg_map['agents.dir'] | default('') is match('^' ~ workspaces_dir ~ '/')) else workspaces_dir ~ '/agents' }}"
+      community.general.git_config:
+        name: remote.origin.url
+        scope: local
+        repo: "{{ item.dest }}"
+        value: "{{ item.repo }}"
+      loop: "{{ external_repos }}"
+      when: item.repo is match('^(git@|ssh://)')
 
     - name: Copy local config.toml to target workspace for postCreateCommand
       ansible.builtin.copy:
