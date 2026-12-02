@@ -19,6 +19,11 @@ jobs:
             sudo apt-get update && sudo apt-get install -y zsh
           fi
 
+      - name: Install Ansible for playbook syntax check
+        run: |
+          python3 -m pip install --quiet ansible-core
+          ansible-galaxy collection install community.general >/dev/null
+
       - name: Run syntax checks and smoke tests
         run: make check
 
