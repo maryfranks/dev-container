@@ -2,11 +2,16 @@
 # Shared shell helpers sourced by bootstrap.sh, scripts/symlinks.sh, and scripts/agents.sh.
 
 expand_path() {
+    local expanded
     case "$1" in
-        "~") printf '%s\n' "$HOME" ;;
-        "~/"*) printf '%s\n' "$HOME/${1:2}" ;;
-        *) printf '%s\n' "$1" ;;
+        "~") expanded="$HOME" ;;
+        "~/"*) expanded="$HOME/${1:2}" ;;
+        *) expanded="$1" ;;
     esac
+    while [[ "$expanded" != "/" && "$expanded" == */ ]]; do
+        expanded="${expanded%/}"
+    done
+    printf '%s\n' "$expanded"
 }
 
 make_backup_path() {

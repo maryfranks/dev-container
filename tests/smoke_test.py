@@ -107,7 +107,7 @@ def test_byo_external_sources(repo: Path, tmp_path: Path) -> None:
         f'[sources]\ndotfiles_dir = "{ext_dot}"\npost_setup_script = "post.sh"\n\n[modules]\nlanguages = ["node", "python"]\ntools = ["fzf", "uv"]\n\n'
         f'[agents]\ndir = "{ext_agents}"\ntarget_dir = "~/.agents"\n\n[agents.agy]\nenabled = true\nconfig_dir = "{ext_cfg}"\n'
         f'settings = "agy-cli"\nconfig = "agy-cfg"\nextra_config_dir_1 = "claude"\n'
-        f'target_settings_dir = "~/.gemini/antigravity-cli"\ntarget_config_dir = "~/.gemini/config"\ntarget_extra_dir_1 = "~/.claude"\n\n[env]\nSAMPLE_FLAG = "enabled"\n',
+        f'target_settings_dir = "~/.gemini/antigravity-cli/"\ntarget_config_dir = "~/.gemini/config/"\ntarget_extra_dir_1 = "~/.claude"\n\n[env]\nSAMPLE_FLAG = "enabled"\n',
     )
     run([str(repo / "bootstrap.sh"), "--config", str(byo_cfg)], env={"HOME": str(home)})
     for dst, src in ((".zshrc", ext_dot / "profiles/work/zshrc"), (".gitconfig", ext_dot / "profiles/default/gitconfig"),
