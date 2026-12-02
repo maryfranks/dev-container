@@ -47,28 +47,12 @@ safe_link_dir() {
 }
 
 safe_link_item() {
-    local src="$1" dst="$2" resolved_src resolved_dst backup_path
+    local src="$1" dst="$2"
     if [[ ! -e "$src" ]]; then
         echo "[skip]   Missing agent source item: $src"
         return 0
     fi
-    resolved_src="$(readlink -f "$src")"
-    mkdir -p "$(dirname "$dst")"
-
-    if [[ -L "$dst" && -e "$dst" ]]; then
-        resolved_dst="$(readlink -f "$dst")"
-        if [[ "$resolved_dst" == "$resolved_src" ]]; then
-            echo "[ok]     $dst -> $resolved_src"
-            return 0
-        fi
-    fi
-    if [[ -e "$dst" || -L "$dst" ]]; then
-        backup_path="$(make_backup_path "$dst")"
-        mv "$dst" "$backup_path"
-        echo "[backup] $dst -> $backup_path"
-    fi
-    ln -s "$resolved_src" "$dst"
-    echo "[link]   $dst -> $resolved_src"
+    safe_link "$src" "$dst"
 }
 
 setup_agy_config_links() {

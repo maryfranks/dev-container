@@ -21,3 +21,6 @@ jobs:
 
       - name: Run syntax checks and smoke tests
         run: make check
+
+      - name: Verify Docker image builds
+        run: docker build -t devcontainer:ci .

@@ -3,9 +3,7 @@ FROM debian:bookworm-slim
 ARG USERNAME=dev
 ARG FZF_VERSION=0.75.0
 
-ENV HOME=/home/$USERNAME
 ENV SHELL=/bin/zsh
-ENV PATH="/home/$USERNAME/.local/bin:/usr/local/bin:${PATH}"
 
 # System essentials, core runtimes, shell utilities, and build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -57,6 +55,9 @@ RUN ARCH=$(dpkg --print-architecture) \
 RUN useradd -m -s /bin/zsh "$USERNAME" \
     && echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$USERNAME" \
     && chmod 0440 "/etc/sudoers.d/$USERNAME"
+
+ENV HOME=/home/$USERNAME
+ENV PATH="/home/$USERNAME/.local/bin:/usr/local/bin:${PATH}"
 
 USER $USERNAME
 WORKDIR $HOME

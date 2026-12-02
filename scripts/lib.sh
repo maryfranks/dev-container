@@ -2,11 +2,16 @@
 # Shared shell helpers sourced by bootstrap.sh, scripts/symlinks.sh, and scripts/agents.sh.
 
 expand_path() {
+    local expanded
     case "$1" in
-        "~") printf '%s\n' "$HOME" ;;
-        "~/"*) printf '%s\n' "$HOME/${1:2}" ;;
-        *) printf '%s\n' "$1" ;;
+        "~") expanded="$HOME" ;;
+        "~/"*) expanded="$HOME/${1:2}" ;;
+        *) expanded="$1" ;;
     esac
+    while [[ "$expanded" != "/" && "$expanded" == */ ]]; do
+        expanded="${expanded%/}"
+    done
+    printf '%s\n' "$expanded"
 }
 
 make_backup_path() {
@@ -18,6 +23,25 @@ make_backup_path() {
         counter=$((counter + 1))
     done
     printf '%s\n' "$candidate"
+}
+
+safe_link() {
+    local resolved_src dst backup_path
+    resolved_src="$(readlink -f "$1")"
+    dst="$2"
+    mkdir -p "$(dirname "$dst")"
+
+    if [[ -L "$dst" && -e "$dst" && "$(readlink -f "$dst")" == "$resolved_src" ]]; then
+        echo "[ok]     $dst -> $resolved_src"
+        return 0
+    fi
+    if [[ -e "$dst" || -L "$dst" ]]; then
+        backup_path="$(make_backup_path "$dst")"
+        mv "$dst" "$backup_path"
+        echo "[backup] $dst -> $backup_path"
+    fi
+    ln -s "$resolved_src" "$dst"
+    echo "[link]   $dst -> $resolved_src"
 }
 
 github_https_url() {
